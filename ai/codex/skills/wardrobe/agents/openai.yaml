@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pallay Wardrobe"
+  short_description: "Keep the Pallay wardrobe accurate: garments, sizes, fit and lifecycle"
+  default_prompt: "Use $wardrobe to add this garment to my Pallay wardrobe."
