@@ -119,6 +119,8 @@ An outfit record represents a specific combination or wearing instance, not just
 - Rating and convention if actually used; evidence limits and suggested experiments where useful.
 - Links to related fit/use observations or follow-up reviews.
 
+Every outfit record gets a playful character name as its title, such as "The jazz musician", "The harbour poet" or "The winter dog walk". The name should capture the outfit's mood, not list its pieces. Keep a plain description of the pieces in a summary field when the backend supports one. When renaming an existing outfit, keep its old title in that summary.
+
 Use persistent history for the user's own outfit shared for evaluation when saving is within their authorized preferences. Honor requests not to save, and do not treat an incidental photo, someone else's outfit, a reference image, a fictional visualization or an externally sourced image as a worn outfit. If ownership or wearing status is unclear, keep it unknown or ask only when necessary for persistence.
 
 Record a proposed outfit as a proposal, not proof that it was worn. Do not create a new owned garment for every visible piece; use the wardrobe reconciliation process. If the user clearly confirms ownership of a previously unknown item, register it through the appropriate authorized wardrobe capability. Record only the details established by evidence.
