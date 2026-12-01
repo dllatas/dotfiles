@@ -227,6 +227,27 @@
     state: link
     force: true
 
+- name: Symlink global stylist skill
+  file:
+    src: "{{ dotfiles_path }}/ai/codex/skills/stylist"
+    dest: "{{ codex_skills_path }}/stylist"
+    state: link
+    force: true
+
+- name: Symlink global wardrobe skill
+  file:
+    src: "{{ dotfiles_path }}/ai/codex/skills/wardrobe"
+    dest: "{{ codex_skills_path }}/wardrobe"
+    state: link
+    force: true
+
+- name: Symlink global outfit-review skill
+  file:
+    src: "{{ dotfiles_path }}/ai/codex/skills/outfit-review"
+    dest: "{{ codex_skills_path }}/outfit-review"
+    state: link
+    force: true
+
 - name: Check whether Codex config already exists
   stat:
     path: "{{ codex_config_path }}/config.toml"
