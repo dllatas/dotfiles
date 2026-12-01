@@ -28,6 +28,12 @@ description: >
 - Overview of everything: `habito snapshot` (JSON; pipe through `jq`)
 - Read: `habits`, `events`, `journals`, `todos`, `insights`, `counters`, `ratios`, `routine`, `goal`, `collection`, `tag`, `profile`
 - Write: `habit`, `track`, `journal`, `journal-moods`, `todo`, `todo-status`, `todo-update`, `habit-update`, plus subcommands of `routine`/`goal`/`collection`/`tag`/`profile`
+- Flags must come BEFORE positional args → trailing flags are rejected with an error naming the flag
+- Collection commands: omit `user_id` → an explicit user ID still returns 401 (Sheltie feature 1541063c)
+- `collection update` prints the updated collection as JSON
+- Item header fields = leading `Key: value` lines of an item's content
+  - Filter: `collection items list <cid> --where key=value --contains text` (`--where` repeatable, all must match; client-side because content is encrypted)
+  - Change one field: `collection items set <cid> <item> <key> <value>` → replaces or appends that header line, rest of body untouched; item without a header block → error
 
 ## Rules
 - Staging holds real personal data → confirm before writes that delete or overwrite (`insight-rm`, tag/collection removals, bulk updates); creates/tracking the user asked for are fine
