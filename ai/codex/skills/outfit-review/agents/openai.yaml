@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pallay Outfit Review"
+  short_description: "Review, compare and rate outfits against the Pallay wardrobe"
+  default_prompt: "Use $outfit-review to rate this outfit."

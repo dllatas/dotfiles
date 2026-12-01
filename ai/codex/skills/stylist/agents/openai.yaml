@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pallay Stylist"
+  short_description: "Personal style companion for Pallay: style, outfits and shopping"
+  default_prompt: "Use $stylist to suggest what I should wear today."
