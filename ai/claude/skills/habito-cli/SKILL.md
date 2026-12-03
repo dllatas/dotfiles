@@ -28,8 +28,9 @@ description: >
 - Overview of everything: `habito snapshot` (JSON; pipe through `jq`)
 - Read: `habits`, `events`, `journals`, `todos`, `insights`, `counters`, `ratios`, `routine`, `goal`, `collection`, `tag`, `profile`
 - Write: `habit`, `track`, `journal`, `journal-moods`, `todo`, `todo-status`, `todo-update`, `habit-update`, plus subcommands of `routine`/`goal`/`collection`/`tag`/`profile`
-- Flags must come BEFORE positional args → trailing flags are rejected with an error naming the flag
-- Collection commands: omit `user_id` → an explicit user ID still returns 401 (Sheltie feature 1541063c)
+- Flags must come BEFORE positional args → trailing flags are rejected with an error naming the flag (collection and resource-tag cmds)
+- Collection items by tag: `habito collection items list --tag <slug> <collection_id>` → server-side filter, combines with `--where`/`--contains`
+- habito#113: non-local API rejects explicit `user_id` (`explicit user_id is not accepted for <url>`). Positional `<user_id>` (journal-tags set/list) → `""` = logged-in user only
 - `collection update` prints the updated collection as JSON
 - Item header fields = leading `Key: value` lines of an item's content
   - Filter: `collection items list <cid> --where key=value --contains text` (`--where` repeatable, all must match; client-side because content is encrypted)
