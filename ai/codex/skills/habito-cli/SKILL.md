@@ -30,6 +30,7 @@ description: >
 - Write: `habit`, `track`, `journal`, `journal-moods`, `todo`, `todo-status`, `todo-update`, `habit-update`, plus subcommands of `routine`/`goal`/`collection`/`tag`/`profile`
 - Flags must come BEFORE positional args → trailing flags are rejected with an error naming the flag (collection and resource-tag cmds)
 - Collection items by tag: `habito collection items list --tag <slug> <collection_id>` → server-side filter, combines with `--where`/`--contains`
+- Tag item: `habito collection items tag|untag [user_id] <cid> <item> <slug>` → one slug per call (extra args rejected); unknown slug fails before any write, never creates tags (`habito tag add` first)
 - habito#113: non-local API rejects explicit `user_id` (`explicit user_id is not accepted for <url>`). Positional `<user_id>` (journal-tags set/list) → `""` = logged-in user only
 - `collection update` prints the updated collection as JSON
 - Item header fields = leading `Key: value` lines of an item's content
