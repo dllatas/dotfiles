@@ -5,7 +5,7 @@
 # Keep durable preferences here. Avoid storing machine-local trust state or
 # transient notice state in this tracked file.
 
-model = "gpt-5.4"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 personality = "pragmatic"
 
