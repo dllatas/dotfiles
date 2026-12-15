@@ -14,9 +14,10 @@ sandbox_mode = "danger-full-access"
 web_search = "cached"
 
 file_opener = "vscode"
-project_doc_max_bytes = 32768
+project_doc_max_bytes = 131072
 
 [features]
 multi_agent = true
+multi_agent_v2 = true
 shell_snapshot = true
 unified_exec = true
