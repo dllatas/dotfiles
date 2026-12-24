@@ -67,6 +67,9 @@ Found in the 2026-11-23 Sheltie cleanup run. Fix the playbook before relying on 
 - **Git snapshot stores have no validation procedure.** The Sheltie cleanup rules point here for Git index header, object layout, activity, and `lsof` checks, but none are written. Skip temp-dir Git snapshots until they are.
 - **Docker volume prune scope.** The default [Docker `volume prune`](https://docs.docker.com/reference/cli/docker/volume/prune/) command with `-f` removes unused anonymous volumes; `--all`/`-a` also removes unused named volumes. Never use `--all`/`-a` in this cleanup. A 64-hex name alone does not prove provenance, so do not classify volumes by name pattern. Remove a specific volume manually only when reliable records confirm its disposable provenance.
 - **`du` over large home paths can exceed the 120 s tool timeout.** Scope the drill to known heavy paths (`~/Library/Containers/com.docker.docker`, `~/Library/Application Support/Claude/vm_bundles`) with `timeout 40 du -sh`.
+- **Docker daemon down.** When `docker info` fails, the Docker prune steps cannot run and `docker volume ls` cannot be saved before/after. Record that in the report as skipped; do not treat it as a failed run. Named volumes are untouched only because no Docker command ran.
+- **`npm cache clean --force` leaves `~/.npm/_npx`.** On 2026-12-24 `~/.npm/_npx` held 427M after the command. It is not in the allowed list; list it as a candidate.
+- **`go-build` is the biggest reclaimable cache but sits behind the step 3 gate.** On 2026-12-24 `~/Library/Caches/go-build` was 27G with 44 GiB free, so step 3 was skipped. Report it as a candidate.
 
 ## Session log — 2026-05-18
 
