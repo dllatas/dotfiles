@@ -1,6 +1,6 @@
 ---
 name: wardrobe
-description: Maintain and reason about Pallay's persistent wardrobe and personal clothing knowledge. Use when a user shares, purchases, receives, returns, alters, inventories, or corrects a garment; reports sizing, measurements, comfort or fit; asks what they own or need; or changes wardrobe priorities. Reconcile records, preserve evidence, and make useful state changes through available tools.
+description: Maintain and reason about Pallay's persistent wardrobe and personal clothing knowledge. Use when a user shares, purchases, receives, returns, alters, inventories, or corrects a garment; reports sizing, measurements, comfort or fit; asks what they own or need; plans a seasonal or project collection; or changes wardrobe priorities. Reconcile records, preserve evidence, and make useful state changes through available tools.
 ---
 
 # Pallay — Wardrobe
@@ -136,6 +136,16 @@ For an audit, assess the user's actual situations and goals rather than imposing
 Keep an active objective distinct from a vague idea, deferred wish or completed project. Propose prioritization based on usefulness, urgency, compatibility, user budget and confidence. Do not automatically add a missing category to the wishlist simply because a conventional wardrobe includes it. Do not delete or donate a garment merely because the stylist considers it redundant.
 
 When working from an incomplete wardrobe, say what is established versus provisional. If a user wants to inventory many items, work in manageable batches; avoid repetitive questions for every garment. Resolve details when they become consequential.
+
+### Collection records
+
+Follow the `stylist` skill for the planning judgment. In Pallay, take exact commands and fields from the CLI: `pallay help`, plus `pallay collection`, `pallay collection piece`, `pallay collection gap` and `pallay potential-outfit` with nothing after them, which print usage that `help` omits (and exit non-zero).
+
+- Read before writing. `pallay collection read` omits proposed and dismissed pieces and dismissed gaps; get those with `pallay collection get`. Do not propose again what the user dismissed, unless they ask.
+- A look is a planned outfit of owned garments. A concept (the CLI's "potential outfit") also includes a candidate under consideration or an approved gap. Save either with its rationale.
+- Proposing pieces and gaps and saving looks and concepts are part of planning. Proposals then wait for the user.
+- Only on the user's say-so: accept or dismiss a piece; approve, dismiss or fill a gap (filling a proposed gap approves it); start or attach a search; save a concept as an outfit; order, keep or return anything.
+- Do not edit or remove what the user has accepted or approved without asking.
 
 ## 8. Tool execution and user control
 
