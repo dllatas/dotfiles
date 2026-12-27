@@ -1,4 +1,9 @@
 ---
+- name: Check whether the Neovim config is already managed by this repo
+  stat:
+    path: "{{ nvim_config_path }}/lua/config/lazy.lua"
+  register: lazyvim_managed_file
+
 - name: Backup existing Neovim config dirs
   command:
     argv:
@@ -13,6 +18,10 @@
     - "{{ ansible_facts['env']['HOME'] }}/.local/share/nvim"
     - "{{ ansible_facts['env']['HOME'] }}/.local/state/nvim"
     - "{{ ansible_facts['env']['HOME'] }}/.cache/nvim"
+  # On Linux, do not move this playbook's own config away on the second run.
+  when: >-
+    ansible_facts['os_family'] != 'Debian' or
+    not (lazyvim_managed_file.stat.lnk_source | default('')).startswith(dotfiles_path ~ '/')
 
 - name: Clone LazyVim starter if not present
   git:
