@@ -1,0 +1,45 @@
+---
+# Debian/dpkg name of the CPU architecture, used in repository and download URLs.
+linux_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+
+linux_kubernetes_minor: "v1.38"
+linux_postgresql_major: "18"
+
+# Pinned releases, for tools apt cannot provide at a usable version.
+# Checksums come from the upstream published checksum files; update them together with the version.
+linux_go_version: "1.27.5" # projects declare `go 1.27` in go.mod, which apt's golang-go (1.26) does not satisfy
+linux_go_sha256:
+  amd64: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+  arm64: 6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
+
+linux_uv_version: "0.14.0"
+linux_uv_sha256:
+  amd64: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
+  arm64: 8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef
+
+linux_rtk_version: "1.4.0"
+linux_rtk_sha256:
+  amd64: de84bd34266d0bcf78b7a33c94e603611ad29df3eacf8cc24cec411466d141c9
+  arm64: ecea6d948997175637c118f5a083353276cd7f5e9e83b14bf687083121473167
+
+# Each release is unpacked into /usr/local/lib/<name>-<version> and its bins are
+# linked into /usr/local/bin, so non-interactive shells find them.
+linux_releases:
+  - name: go
+    version: "{{ linux_go_version }}"
+    url: "https://go.dev/dl/go{{ linux_go_version }}.linux-{{ linux_arch }}.tar.gz"
+    sha256: "{{ linux_go_sha256[linux_arch] }}"
+    strip_components: 1
+    bins: [bin/go, bin/gofmt]
+  - name: uv
+    version: "{{ linux_uv_version }}"
+    url: "https://github.com/astral-sh/uv/releases/download/{{ linux_uv_version }}/uv-{{ ansible_facts['architecture'] }}-unknown-linux-gnu.tar.gz"
+    sha256: "{{ linux_uv_sha256[linux_arch] }}"
+    strip_components: 1
+    bins: [uv, uvx]
+  - name: rtk
+    version: "{{ linux_rtk_version }}"
+    url: "https://github.com/rtk-ai/rtk/releases/download/v{{ linux_rtk_version }}/rtk-{{ ansible_facts['architecture'] }}-unknown-linux-musl.tar.gz"
+    sha256: "{{ linux_rtk_sha256[linux_arch] }}"
+    strip_components: 0
+    bins: [rtk]

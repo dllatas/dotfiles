@@ -1,0 +1,160 @@
+---
+# Ubuntu and Ubuntu-based distributions. Everything here is part of the worker set;
+# put full-setup-only tools behind `when: not (worker | bool)`.
+- name: Install apt repository prerequisites
+  apt:
+    name:
+      - ca-certificates
+      - curl # also needed by the nodejs role
+      - libatomic1 # needed by the Node.js binaries nvm installs; missing on minimal systems
+      - python3-debian # needed by deb822_repository
+    state: present
+    update_cache: true
+  become: true
+
+- name: Add vendor apt repositories
+  deb822_repository:
+    name: "{{ item.name }}"
+    uris: "{{ item.uri }}"
+    suites: "{{ item.suite }}"
+    components: "{{ item.components | default(omit) }}"
+    signed_by: "{{ item.key }}"
+  loop:
+    # apt's gh is too far behind GitHub's API
+    - name: github-cli
+      uri: https://cli.github.com/packages
+      suite: stable
+      components: main
+      key: https://cli.github.com/packages/githubcli-archive-keyring.gpg
+    - name: kubernetes
+      uri: "https://pkgs.k8s.io/core:/stable:/{{ linux_kubernetes_minor }}/deb/"
+      suite: /
+      key: "https://pkgs.k8s.io/core:/stable:/{{ linux_kubernetes_minor }}/deb/Release.key"
+    - name: helm
+      uri: https://packages.buildkite.com/helm-linux/helm-debian/any/
+      suite: any
+      components: main
+      key: https://packages.buildkite.com/helm-linux/helm-debian/gpgkey
+    - name: claude-code
+      uri: https://downloads.claude.ai/claude-code/apt/stable
+      suite: stable
+      components: main
+      key: https://downloads.claude.ai/keys/claude-code.asc
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+- name: Install postgresql-common
+  apt:
+    name: postgresql-common
+    state: present
+    update_cache: true
+  become: true
+
+# Only the server binaries are wanted (tests run their own throwaway clusters).
+# Must be set before the server package is installed.
+- name: Disable the default PostgreSQL cluster
+  lineinfile:
+    path: /etc/postgresql-common/createcluster.conf
+    regexp: '^#?\s*create_main_cluster\s*='
+    line: create_main_cluster = false
+  become: true
+
+- name: Install apt packages
+  apt:
+    name:
+      # Version control & collaboration
+      - git
+      - gh
+
+      # CLI utilities
+      - jq
+      - ripgrep
+
+      # Containers & orchestration
+      - docker-buildx
+      - docker-compose-v2
+      - docker.io
+      - helm
+      - kubectl
+
+      # Databases
+      - "postgresql-{{ linux_postgresql_major }}"
+
+      # AI
+      - claude-code
+    state: present
+  become: true
+
+- name: Link PostgreSQL server binaries onto PATH
+  file:
+    src: "/usr/lib/postgresql/{{ linux_postgresql_major }}/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop:
+    - initdb
+    - pg_ctl
+    - postgres
+  become: true
+
+- name: Download pinned releases
+  get_url:
+    url: "{{ item.url }}"
+    dest: "/usr/local/src/{{ item.name }}-{{ item.version }}.tar.gz"
+    checksum: "sha256:{{ item.sha256 }}"
+    mode: "0644"
+  loop: "{{ linux_releases }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: true
+
+- name: Create pinned release directories
+  file:
+    path: "/usr/local/lib/{{ item.name }}-{{ item.version }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ linux_releases }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: true
+
+- name: Unpack pinned releases
+  unarchive:
+    src: "/usr/local/src/{{ item.name }}-{{ item.version }}.tar.gz"
+    dest: "/usr/local/lib/{{ item.name }}-{{ item.version }}"
+    remote_src: true
+    # --no-same-owner: as root, tar would keep the archive's UID on binaries that are on PATH
+    extra_opts: ["--strip-components={{ item.strip_components }}", "--no-same-owner"]
+    creates: "/usr/local/lib/{{ item.name }}-{{ item.version }}/{{ item.bins | first }}"
+  loop: "{{ linux_releases }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: true
+
+- name: Link pinned release binaries onto PATH
+  file:
+    src: "/usr/local/lib/{{ item.0.name }}-{{ item.0.version }}/{{ item.1 }}"
+    dest: "/usr/local/bin/{{ item.1 | basename }}"
+    state: link
+  loop: "{{ linux_releases | subelements('bins') }}"
+  loop_control:
+    label: "{{ item.1 | basename }}"
+  become: true
+
+# Without systemd (containers) there is no service to manage.
+- name: Ensure Docker is enabled and running
+  systemd_service:
+    name: docker
+    enabled: true
+    state: started
+  become: true
+  when: ansible_facts['service_mgr'] == 'systemd'
+
+# Docker group membership is root-equivalent, so it is granted on workers only.
+- name: Let the worker user run Docker without sudo
+  user:
+    name: "{{ ansible_facts['user_id'] }}"
+    groups: docker
+    append: true
+  become: true
+  when: worker | bool
