@@ -1,6 +1,6 @@
 # dotfiles
 
-Personal workstation bootstrap for macOS, centered on Ansible-managed setup and shared Claude Code and Codex agent configs.
+Personal workstation bootstrap for macOS and Ubuntu-based Linux, centered on Ansible-managed setup and shared Claude Code and Codex agent configs.
 
 ## Common Commands
 
@@ -223,15 +223,40 @@ If you update one of these, review the others so the guidance does not drift.
 
 ### Prerequisites
 
+Supported: macOS, and Ubuntu 26.04-based systems such as Linux Mint 27. Older bases (Mint 22.x) are not supported: they have no `postgresql-18`.
+
 Install Ansible on macOS:
 
 ```bash
 brew install ansible
 ```
 
+On Linux, install git and the full `ansible` package, then clone this repo:
+
+```bash
+sudo apt update && sudo apt install -y git ansible
+git clone <repo-url> dotfiles && cd dotfiles
+```
+
+### Linux
+
+Run as your own user, never under `sudo`. `-K` (`--ask-become-pass`) prompts for the sudo password; none is stored.
+
+```bash
+# Full setup
+ansible-playbook -i ansible/production.ini ansible/main.yaml -K
+
+# Worker setup
+ansible-playbook -i ansible/production.ini ansible/main.yaml -K -e worker=true
+```
+
+The commands in the sections below are written for macOS. On Linux, add `-K` to any run that includes the `linux`, `rust` or `kitty` roles.
+
+See [`ansible/README.md`](ansible/README.md#linux) for what each setup includes, where every package comes from, the manual steps afterwards, and caveats.
+
 ### Full workstation bootstrap
 
-Run every role (brew, git, nodejs, rust, kitty, lazyvim, ai-agents):
+Run every role for the current OS (`brew` on macOS, `linux` on Ubuntu; then git, nodejs, rust, kitty, lazyvim, ai-agents):
 
 ```bash
 ansible-playbook -i ansible/production.ini ansible/main.yaml
@@ -245,8 +270,11 @@ Each role is tagged, so you can target just the parts you need:
 # Only AI agent configs (Claude Code + Codex)
 ansible-playbook -i ansible/production.ini ansible/main.yaml --tags ai-agents
 
-# Only Homebrew packages
+# Only Homebrew packages (macOS)
 ansible-playbook -i ansible/production.ini ansible/main.yaml --tags brew
+
+# Only Linux packages (Ubuntu-based)
+ansible-playbook -i ansible/production.ini ansible/main.yaml --tags linux -K
 
 # Only git config
 ansible-playbook -i ansible/production.ini ansible/main.yaml --tags git
@@ -283,17 +311,18 @@ ansible-playbook -i ansible/production.ini ansible/main.yaml --check
 
 | Tag | What it does |
 |-----|-------------|
-| `brew` | Homebrew formulae and casks |
+| `brew` | Homebrew formulae and casks (macOS) |
+| `linux` | apt, vendor apt repo and pinned release packages (Ubuntu-based) |
 | `git` | Global `~/.gitconfig` |
 | `nodejs` | nvm + Node.js LTS |
-| `rust` | rustup-init + stable Rust toolchain |
-| `kitty` | Kitty terminal, zsh, oh-my-zsh, Powerlevel10k, Atkinson Hyperlegible Next, Meslo Nerd Font glyph fallback |
+| `rust` | rustup-init (macOS) or apt `rustup` (Linux) + stable Rust toolchain |
+| `kitty` | Kitty terminal, zsh, oh-my-zsh, Powerlevel10k, Atkinson Hyperlegible Next, Meslo Nerd Font glyph fallback (fonts on macOS only) |
 | `lazyvim` | LazyVim starter + Neovim Lua configs |
 | `ai-agents` | Claude Code and Codex global configs, settings, and skills |
 
 ## Cluster access
 
-The harokilabs k3s cluster is accessible from any workstation on the tailnet via the Tailscale Kubernetes operator. Tailscale itself is installed by the `brew` role.
+The harokilabs k3s cluster is accessible from any workstation on the tailnet via the Tailscale Kubernetes operator. Tailscale itself is installed by the `brew` role (macOS) or the `linux` role (not on workers).
 
 After joining the tailnet, configure `kubectl` to route through the operator:
 
