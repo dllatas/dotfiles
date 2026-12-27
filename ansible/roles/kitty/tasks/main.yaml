@@ -2,6 +2,15 @@
 - name: Download and run kitty installer script
   shell: |
     curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin
+  when: ansible_facts['os_family'] == 'Darwin'
+
+# apt's package brings the PATH entry and desktop files, and is left alone on later runs.
+- name: Install kitty from apt
+  apt:
+    name: kitty
+    state: present
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Ensure kitty config directory exists
   file:
@@ -21,11 +30,13 @@
   ansible.builtin.package:
     name: zsh
     state: present
+  become: "{{ ansible_facts['os_family'] == 'Debian' }}"
 
 - name: Set user shell to zsh
   ansible.builtin.user:
     name: "{{ ansible_facts['user_id'] }}"
     shell: /bin/zsh
+  become: "{{ ansible_facts['os_family'] == 'Debian' }}"
 
 - name: Download ohmyzsh
   ansible.builtin.get_url:
