@@ -1,6 +1,6 @@
 ---
-# Ubuntu and Ubuntu-based distributions. Everything here is part of the worker set;
-# put full-setup-only tools behind `when: not (worker | bool)`.
+# Ubuntu and Ubuntu-based distributions. Full-setup-only tools are behind
+# `when: not (worker | bool)`; everything else is part of the worker set.
 - name: Install apt repository prerequisites
   apt:
     name:
@@ -43,6 +43,41 @@
   loop_control:
     label: "{{ item.name }}"
   become: true
+
+# Vendor repositories are keyed by Ubuntu codename; derivatives such as Linux Mint
+# report their own release name to Ansible.
+- name: Read os-release
+  slurp:
+    src: /etc/os-release
+  register: linux_os_release
+  when: not (worker | bool)
+
+- name: Add full-setup vendor apt repositories
+  deb822_repository:
+    name: "{{ item.name }}"
+    uris: "{{ item.uri }}"
+    suites: "{{ item.suite }}"
+    components: main
+    signed_by: "{{ item.key }}"
+  vars:
+    linux_ubuntu_codename: "{{ linux_os_release.content | b64decode | regex_search('(?m)^UBUNTU_CODENAME=(\\w+)', '\\1') | first }}"
+  loop:
+    - name: opentofu
+      uri: https://packages.opentofu.org/opentofu/tofu/any/
+      suite: any
+      key: https://packages.opentofu.org/opentofu/tofu/gpgkey
+    - name: hashicorp
+      uri: https://apt.releases.hashicorp.com
+      suite: "{{ linux_ubuntu_codename }}"
+      key: https://apt.releases.hashicorp.com/gpg
+    - name: tailscale
+      uri: https://pkgs.tailscale.com/stable/ubuntu
+      suite: "{{ linux_ubuntu_codename }}"
+      key: "https://pkgs.tailscale.com/stable/ubuntu/{{ linux_ubuntu_codename }}.noarmor.gpg"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+  when: not (worker | bool)
 
 - name: Install postgresql-common
   apt:
@@ -88,6 +123,53 @@
       - socat # Claude Code sandbox network proxy
     state: present
   become: true
+
+# The rest of the brew formula list; rustup and kitty are installed by their own roles.
+- name: Install full-setup apt packages
+  apt:
+    name:
+      # Languages & runtimes
+      - pyenv
+
+      # Shell
+      - bash
+      - zsh
+
+      # CLI utilities
+      - bat
+      - coreutils
+      - fzf
+      - gnupg
+      - procps # watch
+      - tealdeer # tldr, in place of tlrc
+
+      # Infrastructure & GitOps
+      - ansible
+      - tailscale
+      - tofu
+      - vault
+
+      # Static sites
+      - hugo
+
+      # LazyVim: treesitter needs a C compiler, Mason needs unzip and venv
+      - build-essential
+      - python3-venv
+      - unzip
+
+      - zstd # unpacks the Ollama release
+    state: present
+  become: true
+  when: not (worker | bool)
+
+# Debian names the bat binary batcat.
+- name: Link bat onto PATH
+  file:
+    src: /usr/bin/batcat
+    dest: /usr/local/bin/bat
+    state: link
+  become: true
+  when: not (worker | bool)
 
 # Ubuntu's AppArmor profile for /usr/bin/bwrap strips capabilities from everything bwrap
 # starts, so Claude Code's sandbox cannot set up its inner namespace. Instead of loosening
@@ -150,36 +232,39 @@
     - postgres
   become: true
 
-- name: Download pinned releases
-  get_url:
-    url: "{{ item.url }}"
-    dest: "/usr/local/src/{{ item.name }}-{{ item.version }}.tar.gz"
-    checksum: "sha256:{{ item.sha256 }}"
-    mode: "0644"
-  loop: "{{ linux_releases }}"
-  loop_control:
-    label: "{{ item.name }} {{ item.version }}"
-  become: true
-
 - name: Create pinned release directories
   file:
     path: "/usr/local/lib/{{ item.name }}-{{ item.version }}"
     state: directory
     mode: "0755"
-  loop: "{{ linux_releases }}"
+  loop: "{{ linux_selected_releases }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: true
+
+- name: Download pinned releases
+  get_url:
+    url: "{{ item.url }}"
+    dest: "{{ linux_release_bin if item.bare | default(false) else linux_release_archive }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    mode: "{{ '0755' if item.bare | default(false) else '0644' }}"
+  vars:
+    linux_release_bin: "/usr/local/lib/{{ item.name }}-{{ item.version }}/{{ item.bins | first }}"
+    linux_release_archive: "/usr/local/src/{{ item.name }}-{{ item.version }}.tar.{{ item.compression | default('gz') }}"
+  loop: "{{ linux_selected_releases }}"
   loop_control:
     label: "{{ item.name }} {{ item.version }}"
   become: true
 
 - name: Unpack pinned releases
   unarchive:
-    src: "/usr/local/src/{{ item.name }}-{{ item.version }}.tar.gz"
+    src: "/usr/local/src/{{ item.name }}-{{ item.version }}.tar.{{ item.compression | default('gz') }}"
     dest: "/usr/local/lib/{{ item.name }}-{{ item.version }}"
     remote_src: true
     # --no-same-owner: as root, tar would keep the archive's UID on binaries that are on PATH
     extra_opts: ["--strip-components={{ item.strip_components }}", "--no-same-owner"]
     creates: "/usr/local/lib/{{ item.name }}-{{ item.version }}/{{ item.bins | first }}"
-  loop: "{{ linux_releases }}"
+  loop: "{{ linux_selected_releases | rejectattr('bare', 'defined') }}"
   loop_control:
     label: "{{ item.name }} {{ item.version }}"
   become: true
@@ -189,7 +274,7 @@
     src: "/usr/local/lib/{{ item.0.name }}-{{ item.0.version }}/{{ item.1 }}"
     dest: "/usr/local/bin/{{ item.1 | basename }}"
     state: link
-  loop: "{{ linux_releases | subelements('bins') }}"
+  loop: "{{ linux_selected_releases | subelements('bins') }}"
   loop_control:
     label: "{{ item.1 | basename }}"
   become: true
