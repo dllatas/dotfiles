@@ -65,6 +65,7 @@
     name:
       # Version control & collaboration
       - git
+      - git-lfs # .gitconfig marks the lfs filter as required
       - gh
 
       # CLI utilities
