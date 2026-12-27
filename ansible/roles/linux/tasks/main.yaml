@@ -83,9 +83,61 @@
       - "postgresql-{{ linux_postgresql_major }}"
 
       # AI
+      - bubblewrap # Claude Code sandbox (enabled in settings.json)
       - claude-code
+      - socat # Claude Code sandbox network proxy
     state: present
   become: true
+
+# Ubuntu's AppArmor profile for /usr/bin/bwrap strips capabilities from everything bwrap
+# starts, so Claude Code's sandbox cannot set up its inner namespace. Instead of loosening
+# that profile for every bwrap user, Claude Code gets its own copy with its own profile.
+- name: Give the Claude Code sandbox its own bubblewrap
+  when: ansible_facts['apparmor']['status'] == 'enabled' # not in containers
+  become: true
+  block:
+    - name: Create the Claude Code bubblewrap and managed settings directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /usr/local/lib/claude-code
+        - /etc/claude-code/managed-settings.d
+
+    # Only this user's group may run it: it is exempt from the user namespace restriction.
+    - name: Copy bubblewrap for Claude Code
+      copy:
+        src: /usr/bin/bwrap
+        dest: /usr/local/lib/claude-code/bwrap
+        remote_src: true
+        group: "{{ ansible_facts['user_gid'] }}"
+        mode: "0750"
+
+    - name: Add the AppArmor profile for that copy
+      copy:
+        dest: /etc/apparmor.d/claude-code-bwrap
+        mode: "0644"
+        content: |
+          abi <abi/4.0>,
+          include <tunables/global>
+
+          profile claude-code-bwrap /usr/local/lib/claude-code/bwrap flags=(unconfined) {
+            userns,
+          }
+      register: linux_bwrap_profile
+
+    - name: Load the AppArmor profile
+      command: apparmor_parser -r /etc/apparmor.d/claude-code-bwrap
+      when: linux_bwrap_profile is changed
+
+    # sandbox.bwrapPath is only honoured from managed settings.
+    - name: Point Claude Code at that copy
+      copy:
+        dest: /etc/claude-code/managed-settings.d/50-bwrap.json
+        mode: "0644"
+        content: |
+          {"sandbox": {"bwrapPath": "/usr/local/lib/claude-code/bwrap"}}
 
 - name: Link PostgreSQL server binaries onto PATH
   file:
