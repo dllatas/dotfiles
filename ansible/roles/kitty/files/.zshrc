@@ -11,13 +11,13 @@ export ZSH="$HOME/.oh-my-zsh"
 # Which plugins would you like to load?
 plugins=(git dotenv node postgres golang terraform docker)
 
-source $ZSH/oh-my-zsh.sh
+[[ ! -f $ZSH/oh-my-zsh.sh ]] || source $ZSH/oh-my-zsh.sh
 
 # Aliases
 alias k8s="kubectl"
 
 # Powerlevel10k
-source ~/powerlevel10k/powerlevel10k.zsh-theme
+[[ ! -f ~/powerlevel10k/powerlevel10k.zsh-theme ]] || source ~/powerlevel10k/powerlevel10k.zsh-theme
 
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
@@ -36,6 +36,9 @@ if [ -f "$HOME/google-cloud-sdk/completion.zsh.inc" ]; then . "$HOME/google-clou
 
 # Vault autocomplete
 autoload -U +X bashcompinit && bashcompinit
-complete -o nospace -C /opt/homebrew/bin/vault vault
+vault_bin=/opt/homebrew/bin/vault
+[[ -x $vault_bin ]] || vault_bin=${commands[vault]}
+[[ -z $vault_bin ]] || complete -o nospace -C $vault_bin vault
+unset vault_bin
 
-. "$HOME/.local/bin/env"
+[[ ! -f "$HOME/.local/bin/env" ]] || . "$HOME/.local/bin/env"
