@@ -3,6 +3,7 @@
   homebrew:
     name: rustup-init
     state: present
+  when: ansible_facts['os_family'] == 'Darwin'
 
 - name: Install stable Rust toolchain
   command: rustup-init -y --default-toolchain stable --no-modify-path
@@ -11,3 +12,18 @@
   environment:
     CARGO_HOME: "{{ ansible_facts['env']['HOME'] }}/.cargo"
     RUSTUP_HOME: "{{ ansible_facts['env']['HOME'] }}/.rustup"
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Install rustup
+  apt:
+    name: rustup
+    state: present
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+# apt's rustup puts cargo and rustc in /usr/bin; they use the toolchain set here.
+- name: Install stable Rust toolchain with apt's rustup
+  command: rustup default stable
+  args:
+    creates: "{{ ansible_facts['env']['HOME'] }}/.rustup/toolchains/stable-{{ ansible_facts['architecture'] }}-unknown-linux-gnu/bin/rustc"
+  when: ansible_facts['os_family'] == 'Debian'

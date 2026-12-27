@@ -1,6 +1,6 @@
 # Dotfiles Agent Guide
 
-This repository is a personal macOS workstation bootstrap centered on Ansible, terminal tooling, kitty, and Neovim.
+This repository is a personal macOS and Ubuntu-based Linux workstation bootstrap centered on Ansible, terminal tooling, kitty, and Neovim.
 
 ## Repo Map
 

@@ -1,0 +1,142 @@
+---
+# Debian/dpkg name of the CPU architecture, used in repository and download URLs.
+linux_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+
+linux_kubernetes_minor: "v1.38"
+linux_postgresql_major: "18"
+
+# Pinned releases, for tools apt cannot provide at a usable version.
+# Checksums come from the upstream published checksum files; update them together with the version.
+linux_go_version: "1.27.5" # projects declare `go 1.27` in go.mod, which apt's golang-go (1.26) does not satisfy
+linux_go_sha256:
+  amd64: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+  arm64: 6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
+
+linux_uv_version: "0.14.0"
+linux_uv_sha256:
+  amd64: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
+  arm64: 8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef
+
+linux_rtk_version: "1.4.0"
+linux_rtk_sha256:
+  amd64: de84bd34266d0bcf78b7a33c94e603611ad29df3eacf8cc24cec411466d141c9
+  arm64: ecea6d948997175637c118f5a083353276cd7f5e9e83b14bf687083121473167
+
+# Each release is unpacked into /usr/local/lib/<name>-<version> and its bins are
+# linked into /usr/local/bin, so non-interactive shells find them.
+linux_releases:
+  - name: go
+    version: "{{ linux_go_version }}"
+    url: "https://go.dev/dl/go{{ linux_go_version }}.linux-{{ linux_arch }}.tar.gz"
+    sha256: "{{ linux_go_sha256[linux_arch] }}"
+    strip_components: 1
+    bins: [bin/go, bin/gofmt]
+  - name: uv
+    version: "{{ linux_uv_version }}"
+    url: "https://github.com/astral-sh/uv/releases/download/{{ linux_uv_version }}/uv-{{ ansible_facts['architecture'] }}-unknown-linux-gnu.tar.gz"
+    sha256: "{{ linux_uv_sha256[linux_arch] }}"
+    strip_components: 1
+    bins: [uv, uvx]
+  - name: rtk
+    version: "{{ linux_rtk_version }}"
+    url: "https://github.com/rtk-ai/rtk/releases/download/v{{ linux_rtk_version }}/rtk-{{ ansible_facts['architecture'] }}-unknown-linux-musl.tar.gz"
+    sha256: "{{ linux_rtk_sha256[linux_arch] }}"
+    strip_components: 0
+    bins: [rtk]
+
+# Full setup only (not installed on workers).
+linux_frp_version: "0.72.1"
+linux_frp_sha256:
+  amd64: 2cd1ea94ad059d457d52a74a5346fa7807ed196187405e834f5547df20ee4394
+  arm64: 3e871c34999cc25a20078fe3ccd3e58c6bdd339abe7a07320c5431cb08f0ce2d
+
+linux_dive_version: "0.13.1"
+linux_dive_sha256:
+  amd64: 0970549eb4a306f8825a84145a2534153badb4d7dcf3febd1967c706367c3d0e
+  arm64: 2fcd2cf20f634ccdb41efac44048b204bfc867c115641f37a7420693ed480a18
+
+linux_k9s_version: "0.60.0"
+linux_k9s_sha256:
+  amd64: 5a85507b091a02d5891c90c2265d94f3ceb87b37bd9104f463fb919e7d71c53d
+  arm64: 02f77292730706f30448a7ed30024558505b889a8d04d0a33fbb89ee9a1d3acc
+
+linux_kubescape_version: "4.0.23"
+linux_kubescape_sha256:
+  amd64: 4b390827894f0543d83dc9bd1744907074eb034c7c40d4b803784a44b1c03563
+  arm64: cbce4069c52d9ad8b82354525e52d315341cb0f2f8e1984723e4c36b2d8dda7e
+
+linux_argocd_version: "3.6.7"
+linux_argocd_sha256:
+  amd64: ba0626c66c1edb9f2e0b19ed3bae641c9994c915abb586e3ff226a58bd19034b
+  arm64: 073bd0bb7efd6c3d095aeed40b251e59146cec8cb29b75131a343c9679864bc4
+
+linux_llmfit_version: "1.1.27"
+linux_llmfit_sha256:
+  amd64: 1bf2ffd4797360f6b5aabcedf58193348763f89f4e5209d07f3f20d0f27c3759
+  arm64: 75c52995f8d5faf33708f796113fc80f6a679dd9d368733409e6682d9cada383
+
+linux_ollama_version: "0.40.26"
+linux_ollama_sha256:
+  amd64: af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d
+  arm64: 9be76f2e6c315b9d60b4a4bdcf6620e91bb742ab238f0daffb71a4c8e110aaaa
+
+# apt's Neovim is older than the 0.12 that LazyVim's nvim-treesitter needs.
+linux_neovim_version: "0.13.0"
+linux_neovim_sha256:
+  amd64: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
+  arm64: 2b7008f7f7dbf794b5d9e9a21422d629b4e46df98954b67eca1e0700c21f98b8
+
+# `bare`: the download is the binary itself. `compression`: tar suffix when not gzip.
+linux_full_releases:
+  - name: frp
+    version: "{{ linux_frp_version }}"
+    url: "https://github.com/fatedier/frp/releases/download/v{{ linux_frp_version }}/frp_{{ linux_frp_version }}_linux_{{ linux_arch }}.tar.gz"
+    sha256: "{{ linux_frp_sha256[linux_arch] }}"
+    strip_components: 1
+    bins: [frpc]
+  - name: dive
+    version: "{{ linux_dive_version }}"
+    url: "https://github.com/wagoodman/dive/releases/download/v{{ linux_dive_version }}/dive_{{ linux_dive_version }}_linux_{{ linux_arch }}.tar.gz"
+    sha256: "{{ linux_dive_sha256[linux_arch] }}"
+    strip_components: 0
+    bins: [dive]
+  - name: k9s
+    version: "{{ linux_k9s_version }}"
+    url: "https://github.com/derailed/k9s/releases/download/v{{ linux_k9s_version }}/k9s_Linux_{{ linux_arch }}.tar.gz"
+    sha256: "{{ linux_k9s_sha256[linux_arch] }}"
+    strip_components: 0
+    bins: [k9s]
+  - name: kubescape
+    version: "{{ linux_kubescape_version }}"
+    url: "https://github.com/kubescape/kubescape/releases/download/v{{ linux_kubescape_version }}/kubescape_{{ linux_kubescape_version }}_linux_{{ linux_arch }}.tar.gz"
+    sha256: "{{ linux_kubescape_sha256[linux_arch] }}"
+    strip_components: 0
+    bins: [kubescape]
+  - name: argocd
+    version: "{{ linux_argocd_version }}"
+    url: "https://github.com/argoproj/argo-cd/releases/download/v{{ linux_argocd_version }}/argocd-linux-{{ linux_arch }}"
+    sha256: "{{ linux_argocd_sha256[linux_arch] }}"
+    bare: true
+    bins: [argocd]
+  - name: llmfit
+    version: "{{ linux_llmfit_version }}"
+    url: "https://github.com/AlexsJones/llmfit/releases/download/v{{ linux_llmfit_version }}/llmfit-v{{ linux_llmfit_version }}-{{ ansible_facts['architecture'] }}-unknown-linux-musl.tar.gz"
+    sha256: "{{ linux_llmfit_sha256[linux_arch] }}"
+    strip_components: 1
+    bins: [llmfit]
+  # Binary and its GPU libraries only, no service (same as the brew formula). ~1.8 GB download.
+  - name: ollama
+    version: "{{ linux_ollama_version }}"
+    url: "https://github.com/ollama/ollama/releases/download/v{{ linux_ollama_version }}/ollama-linux-{{ linux_arch }}.tar.zst"
+    sha256: "{{ linux_ollama_sha256[linux_arch] }}"
+    compression: zst
+    strip_components: 0
+    bins: [bin/ollama]
+  - name: neovim
+    version: "{{ linux_neovim_version }}"
+    url: "https://github.com/neovim/neovim/releases/download/v{{ linux_neovim_version }}/nvim-linux-{{ ansible_facts['architecture'] | replace('aarch64', 'arm64') }}.tar.gz"
+    sha256: "{{ linux_neovim_sha256[linux_arch] }}"
+    strip_components: 1
+    bins: [bin/nvim]
+
+linux_selected_releases: "{{ linux_releases + ([] if worker | bool else linux_full_releases) }}"

@@ -1,0 +1,298 @@
+---
+# Ubuntu and Ubuntu-based distributions. Full-setup-only tools are behind
+# `when: not (worker | bool)`; everything else is part of the worker set.
+- name: Install apt repository prerequisites
+  apt:
+    name:
+      - ca-certificates
+      - curl # also needed by the nodejs role
+      - libatomic1 # needed by the Node.js binaries nvm installs; missing on minimal systems
+      - python3-debian # needed by deb822_repository
+    state: present
+    update_cache: true
+  become: true
+
+- name: Add vendor apt repositories
+  deb822_repository:
+    name: "{{ item.name }}"
+    uris: "{{ item.uri }}"
+    suites: "{{ item.suite }}"
+    components: "{{ item.components | default(omit) }}"
+    signed_by: "{{ item.key }}"
+  loop:
+    # apt's gh is too far behind GitHub's API
+    - name: github-cli
+      uri: https://cli.github.com/packages
+      suite: stable
+      components: main
+      key: https://cli.github.com/packages/githubcli-archive-keyring.gpg
+    - name: kubernetes
+      uri: "https://pkgs.k8s.io/core:/stable:/{{ linux_kubernetes_minor }}/deb/"
+      suite: /
+      key: "https://pkgs.k8s.io/core:/stable:/{{ linux_kubernetes_minor }}/deb/Release.key"
+    - name: helm
+      uri: https://packages.buildkite.com/helm-linux/helm-debian/any/
+      suite: any
+      components: main
+      key: https://packages.buildkite.com/helm-linux/helm-debian/gpgkey
+    - name: claude-code
+      uri: https://downloads.claude.ai/claude-code/apt/stable
+      suite: stable
+      components: main
+      key: https://downloads.claude.ai/keys/claude-code.asc
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+
+# Vendor repositories are keyed by Ubuntu codename; derivatives such as Linux Mint
+# report their own release name to Ansible.
+- name: Read os-release
+  slurp:
+    src: /etc/os-release
+  register: linux_os_release
+  when: not (worker | bool)
+
+- name: Add full-setup vendor apt repositories
+  deb822_repository:
+    name: "{{ item.name }}"
+    uris: "{{ item.uri }}"
+    suites: "{{ item.suite }}"
+    components: main
+    signed_by: "{{ item.key }}"
+  vars:
+    linux_ubuntu_codename: "{{ linux_os_release.content | b64decode | regex_search('(?m)^UBUNTU_CODENAME=(\\w+)', '\\1') | first }}"
+  loop:
+    - name: opentofu
+      uri: https://packages.opentofu.org/opentofu/tofu/any/
+      suite: any
+      key: https://packages.opentofu.org/opentofu/tofu/gpgkey
+    - name: hashicorp
+      uri: https://apt.releases.hashicorp.com
+      suite: "{{ linux_ubuntu_codename }}"
+      key: https://apt.releases.hashicorp.com/gpg
+    - name: tailscale
+      uri: https://pkgs.tailscale.com/stable/ubuntu
+      suite: "{{ linux_ubuntu_codename }}"
+      key: "https://pkgs.tailscale.com/stable/ubuntu/{{ linux_ubuntu_codename }}.noarmor.gpg"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+  when: not (worker | bool)
+
+- name: Install postgresql-common
+  apt:
+    name: postgresql-common
+    state: present
+    update_cache: true
+  become: true
+
+# Only the server binaries are wanted (tests run their own throwaway clusters).
+# Must be set before the server package is installed.
+- name: Disable the default PostgreSQL cluster
+  lineinfile:
+    path: /etc/postgresql-common/createcluster.conf
+    regexp: '^#?\s*create_main_cluster\s*='
+    line: create_main_cluster = false
+  become: true
+
+- name: Install apt packages
+  apt:
+    name:
+      # Version control & collaboration
+      - git
+      - git-lfs # .gitconfig marks the lfs filter as required
+      - gh
+
+      # CLI utilities
+      - jq
+      - ripgrep
+
+      # Containers & orchestration
+      - docker-buildx
+      - docker-compose-v2
+      - docker.io
+      - helm
+      - kubectl
+
+      # Databases
+      - "postgresql-{{ linux_postgresql_major }}"
+
+      # AI
+      - bubblewrap # Claude Code sandbox (enabled in settings.json)
+      - claude-code
+      - socat # Claude Code sandbox network proxy
+    state: present
+  become: true
+
+# The rest of the brew formula list; rustup and kitty are installed by their own roles.
+- name: Install full-setup apt packages
+  apt:
+    name:
+      # Languages & runtimes
+      - pyenv
+
+      # Shell
+      - bash
+      - zsh
+
+      # CLI utilities
+      - bat
+      - coreutils
+      - fzf
+      - gnupg
+      - procps # watch
+      - tealdeer # tldr, in place of tlrc
+
+      # Infrastructure & GitOps
+      - ansible
+      - tailscale
+      - tofu
+      - vault
+
+      # Static sites
+      - hugo
+
+      # LazyVim: treesitter needs a C compiler, Mason needs unzip and venv
+      - build-essential
+      - python3-venv
+      - unzip
+
+      - zstd # unpacks the Ollama release
+    state: present
+  become: true
+  when: not (worker | bool)
+
+# Debian names the bat binary batcat.
+- name: Link bat onto PATH
+  file:
+    src: /usr/bin/batcat
+    dest: /usr/local/bin/bat
+    state: link
+  become: true
+  when: not (worker | bool)
+
+# Ubuntu's AppArmor profile for /usr/bin/bwrap strips capabilities from everything bwrap
+# starts, so Claude Code's sandbox cannot set up its inner namespace. Instead of loosening
+# that profile for every bwrap user, Claude Code gets its own copy with its own profile.
+- name: Give the Claude Code sandbox its own bubblewrap
+  when: ansible_facts['apparmor']['status'] == 'enabled' # not in containers
+  become: true
+  block:
+    - name: Create the Claude Code bubblewrap and managed settings directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /usr/local/lib/claude-code
+        - /etc/claude-code/managed-settings.d
+
+    # Only this user's group may run it: it is exempt from the user namespace restriction.
+    - name: Copy bubblewrap for Claude Code
+      copy:
+        src: /usr/bin/bwrap
+        dest: /usr/local/lib/claude-code/bwrap
+        remote_src: true
+        group: "{{ ansible_facts['user_gid'] }}"
+        mode: "0750"
+
+    - name: Add the AppArmor profile for that copy
+      copy:
+        dest: /etc/apparmor.d/claude-code-bwrap
+        mode: "0644"
+        content: |
+          abi <abi/4.0>,
+          include <tunables/global>
+
+          profile claude-code-bwrap /usr/local/lib/claude-code/bwrap flags=(unconfined) {
+            userns,
+          }
+      register: linux_bwrap_profile
+
+    - name: Load the AppArmor profile
+      command: apparmor_parser -r /etc/apparmor.d/claude-code-bwrap
+      when: linux_bwrap_profile is changed
+
+    # sandbox.bwrapPath is only honoured from managed settings.
+    - name: Point Claude Code at that copy
+      copy:
+        dest: /etc/claude-code/managed-settings.d/50-bwrap.json
+        mode: "0644"
+        content: |
+          {"sandbox": {"bwrapPath": "/usr/local/lib/claude-code/bwrap"}}
+
+- name: Link PostgreSQL server binaries onto PATH
+  file:
+    src: "/usr/lib/postgresql/{{ linux_postgresql_major }}/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop:
+    - initdb
+    - pg_ctl
+    - postgres
+  become: true
+
+- name: Create pinned release directories
+  file:
+    path: "/usr/local/lib/{{ item.name }}-{{ item.version }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ linux_selected_releases }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: true
+
+- name: Download pinned releases
+  get_url:
+    url: "{{ item.url }}"
+    dest: "{{ linux_release_bin if item.bare | default(false) else linux_release_archive }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    mode: "{{ '0755' if item.bare | default(false) else '0644' }}"
+  vars:
+    linux_release_bin: "/usr/local/lib/{{ item.name }}-{{ item.version }}/{{ item.bins | first }}"
+    linux_release_archive: "/usr/local/src/{{ item.name }}-{{ item.version }}.tar.{{ item.compression | default('gz') }}"
+  loop: "{{ linux_selected_releases }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: true
+
+- name: Unpack pinned releases
+  unarchive:
+    src: "/usr/local/src/{{ item.name }}-{{ item.version }}.tar.{{ item.compression | default('gz') }}"
+    dest: "/usr/local/lib/{{ item.name }}-{{ item.version }}"
+    remote_src: true
+    # --no-same-owner: as root, tar would keep the archive's UID on binaries that are on PATH
+    extra_opts: ["--strip-components={{ item.strip_components }}", "--no-same-owner"]
+    creates: "/usr/local/lib/{{ item.name }}-{{ item.version }}/{{ item.bins | first }}"
+  loop: "{{ linux_selected_releases | rejectattr('bare', 'defined') }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.version }}"
+  become: true
+
+- name: Link pinned release binaries onto PATH
+  file:
+    src: "/usr/local/lib/{{ item.0.name }}-{{ item.0.version }}/{{ item.1 }}"
+    dest: "/usr/local/bin/{{ item.1 | basename }}"
+    state: link
+  loop: "{{ linux_selected_releases | subelements('bins') }}"
+  loop_control:
+    label: "{{ item.1 | basename }}"
+  become: true
+
+# Without systemd (containers) there is no service to manage.
+- name: Ensure Docker is enabled and running
+  systemd_service:
+    name: docker
+    enabled: true
+    state: started
+  become: true
+  when: ansible_facts['service_mgr'] == 'systemd'
+
+# Docker group membership is root-equivalent, so it is granted on workers only.
+- name: Let the worker user run Docker without sudo
+  user:
+    name: "{{ ansible_facts['user_id'] }}"
+    groups: docker
+    append: true
+  become: true
+  when: worker | bool

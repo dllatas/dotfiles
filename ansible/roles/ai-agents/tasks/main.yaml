@@ -255,7 +255,7 @@
 
 - name: Seed Codex config defaults when config is missing
   copy:
-    content: "{{ lookup('file', dotfiles_path + '/ai/codex/config.toml') }}"
+    src: "{{ dotfiles_path }}/ai/codex/config.toml" # byte-exact, so the next run has nothing to reconcile
     dest: "{{ codex_config_path }}/config.toml"
     mode: "0644"
     force: false

@@ -1,5 +1,8 @@
 ---
 - hosts: local
+  vars:
+    # -e worker=true: only the tools a worker machine needs
+    worker: false
   pre_tasks:
     - name: Resolve canonical dotfiles root (main worktree, not a linked worktree)
       command: git -C "{{ playbook_dir }}" rev-parse --path-format=absolute --git-common-dir
@@ -16,15 +19,22 @@
   roles:
     - role: brew
       tags: [brew]
+      when: ansible_facts['os_family'] == 'Darwin' and not (worker | bool)
+    - role: linux
+      tags: [linux]
+      when: ansible_facts['os_family'] == 'Debian'
     - role: git
       tags: [git]
     - role: nodejs
       tags: [nodejs]
     - role: rust
       tags: [rust]
+      when: not (worker | bool)
     - role: kitty
       tags: [kitty]
+      when: not (worker | bool)
     - role: lazyvim
       tags: [lazyvim]
+      when: not (worker | bool)
     - role: ai-agents
       tags: [ai-agents]

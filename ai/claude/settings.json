@@ -159,7 +159,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "bash /Users/haroki/.claude/statusline-command.sh"
+    "command": "f=\"$HOME/.claude/statusline-command.sh\"; [ ! -f \"$f\" ] || bash \"$f\""
   },
   "enabledPlugins": {
     "rust-analyzer-lsp@claude-plugins-official": true,
